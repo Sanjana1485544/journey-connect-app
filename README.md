@@ -4,6 +4,8 @@ A carpooling app for Telangana with its own distributed backend. Riders can join
 
 **Stack:** TypeScript, Node.js, React Native (Expo), PostgreSQL or SQLite, HTTP, WebSocket, TCP, UDP, Docker
 
+**Live demo:** https://journey-connect.onrender.com (choose **Demo rider**; the first visit can take about a minute while the free server wakes up)
+
 ## Demo video
 
 [Watch the 3-minute demo](docs/demo/journey-connect-demo.mp4), with subtitles explaining each module. At 1:19 a server is shut down in the middle of a ride.
