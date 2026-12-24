@@ -1,0 +1,32 @@
+# JWT_SECRET=$(openssl rand -hex 32) POSTGRES_PASSWORD=$(openssl rand -hex 16) docker compose up --build
+x-app: &app
+  build: .
+  restart: unless-stopped
+x-env: &env
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+  BIND_HOST: 0.0.0.0
+  BUS_HOST: bus
+x-api: &api
+  <<: *app
+  command: ["node", "--disable-warning=ExperimentalWarning", "src/api.ts"]
+  depends_on: { db: { condition: service_healthy }, bus: { condition: service_started } }
+x-api-env: &api-env
+  <<: *env
+  API_PORT: "8101"
+  DATABASE_URL: postgres://jc:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/journey
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: jc, POSTGRES_DB: journey, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U jc journey"], interval: 2s, retries: 20 }
+  bus: { <<: *app, command: ["node", "src/bus.ts"], environment: *env }
+  telemetry: { <<: *app, command: ["node", "src/telemetry.ts"], environment: *env, ports: ["8301:8301/udp"] }
+  api-1: { <<: *api, environment: { <<: *api-env, NODE_NAME: api-1 } }
+  api-2: { <<: *api, environment: { <<: *api-env, NODE_NAME: api-2 } }
+  api-3: { <<: *api, environment: { <<: *api-env, NODE_NAME: api-3 } }
+  gateway:
+    <<: *app
+    environment: { <<: *env, UPSTREAMS: "api-1=api-1:8101,api-2=api-2:8101,api-3=api-3:8101" }
+    ports: ["8080:8080"]
+volumes: { pg: {} }

@@ -1,0 +1,120 @@
+1
+00:00:00,000 --> 00:00:05,114
+[Introduction] Journey Connect is a carpooling app with its own distributed backend.
+
+2
+00:00:05,114 --> 00:00:11,038
+[Architecture] Every request enters through the gateway, which shares it between three API servers.
+
+3
+00:00:11,038 --> 00:00:16,079
+[Architecture] The servers handle rides, bookings and chat, and share one database.
+
+4
+00:00:16,079 --> 00:00:20,408
+[Architecture] A message bus over TCP keeps the three servers in step.
+
+5
+00:00:20,408 --> 00:00:24,634
+[Architecture] Driver GPS arrives separately, as signed UDP packets.
+
+6
+00:00:24,634 --> 00:00:31,238
+[Starting up] One command starts it all: bus, telemetry, three servers, gateway and simulated drivers.
+
+7
+00:00:31,238 --> 00:00:38,491
+[Backend API: login] Signing in. The password is checked against a scrypt hash, and the app gets a 15-minute JWT.
+
+8
+00:00:38,491 --> 00:00:45,538
+[Route matching] The rider wants to go from Bhongir to Warangal, only part of a longer route.
+
+9
+00:00:45,538 --> 00:00:51,861
+[Route matching] The server finds a car already passing by, and charges only for the shared distance.
+
+10
+00:00:51,861 --> 00:00:58,390
+[Backend API: booking] Booking takes the seat in one atomic database update, so two riders can never get the same one.
+
+11
+00:00:58,390 --> 00:01:03,870
+[Live rides: WebSocket] The booking and the driver’s reply appear instantly over a WebSocket.
+
+12
+00:01:03,870 --> 00:01:10,398
+[Message bus] The bus carries events between servers, so rider and driver can be connected to different ones.
+
+13
+00:01:10,398 --> 00:01:18,557
+[GPS telemetry: UDP] The ride has started. Position, speed and arrival time update live from UDP packets.
+
+14
+00:01:18,557 --> 00:01:23,646
+[Failure during a ride] This phone is connected to api-2. Now we shut that server down.
+
+15
+00:01:23,646 --> 00:01:31,900
+[Failure during a ride] The app moved to api-3 by itself, and the message sent during the failure still arrived.
+
+16
+00:01:31,900 --> 00:01:38,442
+[API gateway] The Network Lab shows each server’s traffic, delay and health, checked every second.
+
+17
+00:01:38,442 --> 00:01:45,082
+[API gateway: failover] Each square is one request, coloured by the server that answered. We kill api-2 partway.
+
+18
+00:01:45,082 --> 00:01:52,298
+[API gateway: failover] Purple stops, and the other two take over. A black outline marks a request retried elsewhere.
+
+19
+00:01:52,298 --> 00:01:59,129
+[API gateway: rate limiting] Now 200 requests at once. Yellow ones were refused: one user may not flood the system.
+
+20
+00:01:59,129 --> 00:02:04,064
+[Backend API: seat race] 40 riders race for 4 seats, and each sends the same request twice.
+
+21
+00:02:04,064 --> 00:02:10,485
+[Backend API: seat race] Exactly 4 seats are sold. Repeated requests are recognised by their idempotency key.
+
+22
+00:02:10,485 --> 00:02:17,026
+[GPS telemetry: bad network] Next, a very poor mobile signal: 45% of GPS packets are thrown away.
+
+23
+00:02:17,026 --> 00:02:25,262
+[GPS telemetry: bad network] Loss and jitter climb, but late packets are ignored, so cars never jump backwards.
+
+24
+00:02:25,262 --> 00:02:33,005
+[Payment] Back to the rider. When the driver finishes, the fare for the shared distance is due.
+
+25
+00:02:33,005 --> 00:02:39,412
+[Payment] The payment is recorded once, even if the button is pressed twice. This demo moves no money.
+
+26
+00:02:39,412 --> 00:02:46,460
+[Driver side] Drivers use the same app. They pick a route, a vehicle, seats and a fare.
+
+27
+00:02:46,460 --> 00:02:57,309
+[Driver side] The app sends the driver’s position over the WebSocket, here with a simulated drive.
+
+28
+00:02:57,309 --> 00:03:05,014
+[Testing] 16 automated tests cover the seat race, lost connections, forged GPS packets and dead servers.
+
+29
+00:03:05,014 --> 00:03:12,055
+[Load test] 112,427 requests in 20 seconds with a server killed halfway, and none failed.
+
+30
+00:03:12,055 --> 00:03:16,965
+[Thank you] Code: github.com/Sanjana1485544/journey-connect-app
+

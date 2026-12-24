@@ -1,119 +1,46 @@
-import { Button, Card, Text } from '@rneui/themed';
-import { router } from 'expo-router';
-import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useActiveRide } from '../../hooks/useActiveRide';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import { Pressable, Text } from 'react-native';
+import { Board, Btn, Card, H, Notice, Row, Screen, Split, T, Tag } from '../../components/ui/kit';
 import { useAuth } from '../../hooks/useAuth';
+import { errorText, get } from '../../lib/api';
+import { STATUS, clock, count, day } from '../../lib/format';
+import { Booking, Ride } from '../../types';
 
-export default function HomeScreen() {
-  const { user, signOut } = useAuth();
-  const { hasActiveRide, loading } = useActiveRide();
-  const displayName =
-    user?.full_name?.trim() ||
-    user?.email?.split('@')[0] ||
-    'there';
-
-  if (loading) {
-    return null;
-  }
-
+type Trip = { id: string; from: string; to: string; line: string; status: Ride['status'] };
+export default function Home() {
+  const { user, reload } = useAuth();
+  const [trips, setTrips] = useState<Trip[] | null>(null); const [error, setError] = useState('');
+  useFocusEffect(useCallback(() => {
+    (async () => {
+      try {
+        const [{ bookings }, { rides }] = await Promise.all([get<{ bookings: Booking[] }>('/api/bookings/mine'), get<{ rides: Ride[] }>('/api/rides/mine')]);
+        setTrips([
+          ...bookings.filter((b) => b.status === 'confirmed').map((b) => ({ id: b.ride_id, from: b.pickup.label, to: b.dropoff.label, status: b.ride_status!, line: `Riding with ${b.driver_name} · ${day(b.departs_at!)} ${clock(b.departs_at!)}` })),
+          ...rides.filter((r) => ['open', 'started'].includes(r.status)).map((r) => ({ id: r.id, from: r.route[0].label, to: r.route.at(-1)!.label, status: r.status, line: `You are driving · ${r.seats_total - r.seats_left} of ${r.seats_total} seats taken` })),
+        ]); setError(''); reload().catch(() => {});
+      } catch (e) { setError(errorText(e)); }
+    })();
+  }, [reload]));
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.header}>
-        <Text h4>Welcome, {displayName}!</Text>
-        <Button
-          title="Log Out"
-          type="outline"
-          onPress={async () => {
-            await signOut();
-            router.replace('/(auth)/login');
-          }}
-          containerStyle={styles.logoutButton}
-        />
-      </View>
-
-      {hasActiveRide ? (
+    <Screen title="Journey Connect" back={false} right={<Pressable accessibilityRole="button" onPress={() => router.push('/profile')} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '600', fontSize: 15 }}>{user?.full_name}</Text></Pressable>}>
+      <Notice text={error} />
+      <Split left={
         <Card>
-          <Card.Title>Active Ride</Card.Title>
-          <Card.Divider />
-          <Text style={styles.message}>
-            You currently have an active ride. You cannot give or take another ride until this one is completed.
-          </Text>
-          <Button
-            title="View Active Ride"
-            onPress={() => router.push('/active-ride')}
-            containerStyle={styles.button}
-          />
+          <H>Current trips</H>
+          {trips?.length === 0 && <T soft>No trips right now. Find a ride, or offer your own seats.</T>}
+          {trips?.map((t) => (
+            <Pressable key={t.id} accessibilityRole="link" onPress={() => router.push(`/ride/${t.id}`)} style={{ gap: 8 }}>
+              <Board from={t.from} to={t.to} />
+              <Row><Tag text={STATUS[t.status]} live={t.status === 'started'} /><T soft>{t.line}</T></Row>
+            </Pressable>
+          ))}
+          <Row><Btn title="Find a ride" onPress={() => router.push('/take-ride')} /><Btn kind="plain" title="Offer a ride" onPress={() => router.push('/give-ride')} /></Row>
         </Card>
-      ) : (
-        <View style={styles.options}>
-          <Card>
-            <Card.Title>What would you like to do?</Card.Title>
-            <Card.Divider />
-            <Button
-              title="Give a Ride"
-              onPress={() => router.push('/give-ride')}
-              containerStyle={styles.button}
-            />
-            <Button
-              title="Take a Ride"
-              onPress={() => router.push('/take-ride')}
-              containerStyle={styles.button}
-            />
-          </Card>
-        </View>
-      )}
-
-      <Card>
-        <Card.Title>Your Statistics</Card.Title>
-        <Card.Divider />
-        <View style={styles.stats}>
-          <View style={styles.statItem}>
-            <Text h4>{user?.rides_given || 0}</Text>
-            <Text>Rides Given</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text h4>{user?.rides_taken || 0}</Text>
-            <Text>Rides Taken</Text>
-          </View>
-        </View>
-      </Card>
-    </ScrollView>
+      } right={<>
+        <Card><H>Your history</H><T>{count(user?.rides_taken ?? 0, 'ride', 'rides')} taken, {count(user?.rides_given ?? 0, 'ride', 'rides')} given</T><Btn kind="plain" title="All my rides" onPress={() => router.push('/my-rides')} /></Card>
+        <Card style={{ marginTop: 16 }}><H>Network Lab</H><T soft>See which server answers you, take one down, and add packet loss to the drivers’ GPS.</T><Btn kind="plain" title="Open the lab" onPress={() => router.push('/lab')} /></Card>
+      </>} />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  header: {
-    padding: 20,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  logoutButton: {
-    marginTop: 12,
-    alignSelf: 'flex-start',
-  },
-  options: {
-    padding: 20,
-  },
-  button: {
-    marginVertical: 10,
-  },
-  message: {
-    textAlign: 'center',
-    marginBottom: 20,
-    color: '#666',
-  },
-  stats: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    padding: 10,
-  },
-  statItem: {
-    alignItems: 'center',
-  },
-}); 

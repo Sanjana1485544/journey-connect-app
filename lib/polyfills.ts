@@ -13,7 +13,7 @@ if (typeof global.process === 'undefined') {
 }
 
 // Polyfill for Node.js stream
-if (typeof global.stream === 'undefined') {
+if (typeof (global as any).stream === 'undefined') {
   class Readable {
     private listeners: { [key: string]: Function[] } = {};
     private _readableState: any = {};
@@ -127,14 +127,14 @@ if (typeof global.stream === 'undefined') {
 }
 
 // Polyfill for Node.js events
-if (typeof global.EventEmitter === 'undefined') {
+if (typeof (global as any).EventEmitter === 'undefined') {
   const EventEmitter = require('./events-polyfill').default;
   (global as any).EventEmitter = EventEmitter;
 }
 
 // Polyfill for Node.js util
-if (typeof global.util === 'undefined') {
-  global.util = {
+if (typeof (global as any).util === 'undefined') {
+  (global as any).util = {
     inherits: () => {},
     inspect: (obj: any) => JSON.stringify(obj),
   } as any;

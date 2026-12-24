@@ -1,42 +1,17 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import React from 'react';
+import { Btn, Card, H, Row, Screen, Stat, T } from '../../components/ui/kit';
 import { useAuth } from '../../hooks/useAuth';
 
-export default function ProfileScreen() {
-  const { user } = useAuth();
-
+export default function Profile() {
+  const { user, signOut } = useAuth();
   return (
-    <View style={styles.container}>
-      <View style={styles.profileSection}>
-        <Text style={styles.label}>Email</Text>
-        <Text style={styles.value}>{user?.email}</Text>
-      </View>
-      <View style={styles.profileSection}>
-        <Text style={styles.label}>User ID</Text>
-        <Text style={styles.value}>{user?.id}</Text>
-      </View>
-    </View>
+    <Screen title="Profile">
+      <Card style={{ maxWidth: 520, width: '100%', alignSelf: 'center' }}>
+        <H>{user?.full_name}</H><T soft>{user?.email}</T><T>{user?.phone_number} · {user?.gender}</T>
+        <Row style={{ gap: 24 }}><Stat value={String(user?.rides_taken ?? 0)} label="rides taken" /><Stat value={String(user?.rides_given ?? 0)} label="rides given" /></Row>
+        <Btn kind="plain" title="Sign out" onPress={async () => { await signOut(); router.replace('/(auth)/login'); }} />
+      </Card>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: '#fff',
-  },
-  profileSection: {
-    marginBottom: 20,
-    padding: 15,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 10,
-  },
-  label: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 5,
-  },
-  value: {
-    fontSize: 16,
-    color: '#000',
-  },
-}); 

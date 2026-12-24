@@ -1,0 +1,14 @@
+{
+  "name": "journey-connect-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Journey Connect backend: gateway, API nodes, TCP message bus, UDP telemetry",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/cluster.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.ts\"",
+    "loadtest": "node --disable-warning=ExperimentalWarning scripts/loadtest.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
