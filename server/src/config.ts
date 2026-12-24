@@ -15,7 +15,11 @@ export const config = {
     if (!s || s.length < 32) throw new Error('JWT_SECRET must be set (32+ characters)');
     return s;
   },
-  gatewayPort: num('GATEWAY_PORT', 8080),
+  gatewayPort: num('GATEWAY_PORT', Number(process.env.PORT) || 8080), // hosts such as Render choose PORT
+  // Behind a host's own proxy every visitor shares one socket address, so read the forwarded one.
+  // Leave this off when the gateway faces the internet directly: clients can forge the header.
+  trustProxy: process.env.TRUST_PROXY === '1',
+  probeTimeoutMs: num('PROBE_TIMEOUT_MS', 800),
   apiPort: num('API_PORT', 8101),
   upstreams: (process.env.UPSTREAMS ?? 'api-1=127.0.0.1:8101,api-2=127.0.0.1:8102,api-3=127.0.0.1:8103')
     .split(',').map((s) => {

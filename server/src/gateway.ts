@@ -18,7 +18,7 @@ const TIMEOUT_MS = 5000, MAX_TRIES = 3;
 const WEB_ROOT = path.resolve(import.meta.dirname, '../public');
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.svg': 'image/svg+xml' };
 
-export function startGateway(o: { upstreams: typeof config.upstreams; port: number; host?: string; secret: string; bus?: BusClient; rateLimit?: boolean; lab?: boolean; tls?: { cert: Buffer; key: Buffer } }) {
+export function startGateway(o: { upstreams: typeof config.upstreams; port: number; host?: string; secret: string; bus?: BusClient; rateLimit?: boolean; lab?: boolean; trustProxy?: boolean; probeTimeoutMs?: number; tls?: { cert: Buffer; key: Buffer } }) {
   const lb = new Balancer(o.upstreams);
   const agent = new http.Agent({ keepAlive: true, maxSockets: 200, timeout: 30_000 }); // reuse connections instead of a TCP handshake per request
   const apiLimit = new RateLimiter(100, 30), authLimit = new RateLimiter(20, 0.5);
@@ -30,9 +30,12 @@ export function startGateway(o: { upstreams: typeof config.upstreams; port: numb
 
   const who = (req: http.IncomingMessage) => verify(bearer(req.headers.authorization), o.secret);
 
+  const clientIp = (req: http.IncomingMessage) =>
+    (o.trustProxy && String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
+
   // ---- active health checks ----
   const probe = (b: Backend) => new Promise<boolean>((done) => {
-    const r = http.get({ host: b.up.host, port: b.up.port, path: '/healthz', timeout: 800, agent: false }, (res) => { res.resume(); done(res.statusCode === 200); });
+    const r = http.get({ host: b.up.host, port: b.up.port, path: '/healthz', timeout: o.probeTimeoutMs ?? 800, agent: false }, (res) => { res.resume(); done(res.statusCode === 200); });
     r.on('timeout', () => r.destroy()); r.on('error', () => done(false));
   });
   const probeAll = () => Promise.all(lb.backends.map(async (b) => { if (b.probe(await probe(b))) note(`${b.up.name} is ${b.healthy ? 'healthy, back in rotation' : 'down, removed from rotation'}`); }));
@@ -49,7 +52,7 @@ export function startGateway(o: { upstreams: typeof config.upstreams; port: numb
     });
   }
   async function proxy(req: http.IncomingMessage, res: http.ServerResponse, url: string) {
-    const user = who(req), ip = req.socket.remoteAddress ?? '?';
+    const user = who(req), ip = clientIp(req);
     if (o.rateLimit !== false) {
       const wait = url.startsWith('/auth/') ? authLimit.take(ip) : apiLimit.take(user?.sub ?? ip);
       if (wait) { counts.rateLimited++; return finish(res, 429, { error: 'rate_limited', message: `Too many requests. Try again in ${wait}s` }, { 'retry-after': String(wait) }); }
@@ -172,7 +175,7 @@ export function startGateway(o: { upstreams: typeof config.upstreams; port: numb
       up.setNoDelay(true); (client as net.Socket).setNoDelay?.(true);
       up.on('connect', () => {
         open = true; b.breaker.success();
-        const h = ['host: api', 'connection: Upgrade', 'upgrade: websocket', `x-forwarded-for: ${req.socket.remoteAddress}`];
+        const h = ['host: api', 'connection: Upgrade', 'upgrade: websocket', `x-forwarded-for: ${clientIp(req).replace(/[^0-9a-fA-F:.]/g, '')}`];
         for (const k of ['sec-websocket-key', 'sec-websocket-version']) if (req.headers[k]) h.push(`${k}: ${req.headers[k]}`);
         up.write(`GET /ws HTTP/1.1\r\n${h.join('\r\n')}\r\n\r\n`); if (head.length) up.write(head);
         client.pipe(up); up.pipe(client);
@@ -193,7 +196,7 @@ export function startGateway(o: { upstreams: typeof config.upstreams; port: numb
 
 if (process.argv[1] === import.meta.filename) {
   const tls = config.tlsCert && config.tlsKey ? { cert: fs.readFileSync(config.tlsCert), key: fs.readFileSync(config.tlsKey) } : undefined;
-  const g = startGateway({ upstreams: config.upstreams, port: config.gatewayPort, secret: config.secret(), bus: new BusClient(), rateLimit: config.rateLimit, lab: config.lab, tls });
+  const g = startGateway({ upstreams: config.upstreams, port: config.gatewayPort, secret: config.secret(), bus: new BusClient(), rateLimit: config.rateLimit, lab: config.lab, trustProxy: config.trustProxy, probeTimeoutMs: config.probeTimeoutMs, tls });
   await g.ready;
   console.log(`listening on ${tls ? 'https' : 'http'}/${config.gatewayPort}`);
 }

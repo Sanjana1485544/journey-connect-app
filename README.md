@@ -29,6 +29,12 @@ Open http://localhost:8080 and choose **Demo rider**. Book Hyderabad → Waranga
 **On a phone:** keep the server running, then in the project root run `npm install` and `npx expo start`. The app finds the server on your computer if both are on the same Wi-Fi.
 **After changing a screen:** `npx expo export -p web --output-dir server/public`
 
+## Deploy
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Sanjana1485544/journey-connect-app)
+
+`render.yaml` runs the whole system in one free Render service. The free plan sleeps after 15 minutes without visitors, takes about a minute to wake, and starts with fresh demo data each time.
+
 ## Architecture
 
 ```mermaid
@@ -67,6 +73,6 @@ These are reads. For writes, the test suite has 40 riders send 80 simultaneous b
 - There is one gateway and one bus. Production would run two or more of each.
 - The rate limiter's counters live in the gateway's memory, so several gateways would need a shared store such as Redis.
 - WebSocket, PostgreSQL and bus protocols are implemented by hand to learn them. In production, use `ws`, `pg`, and Redis or NATS. The PostgreSQL client does not support TLS.
-- Lab mode (`LAB=1`, the default for `npm start`) creates demo accounts and lets any signed-in user kill servers. Set `LAB=0` anywhere public.
+- Lab mode (`LAB=1`, the default for `npm start`) creates demo accounts and lets any signed-in user kill servers. The Render demo leaves it on so visitors can try the lab; set `LAB=0` for anything with real users.
 
 The earlier Supabase SQL is kept in `supabase/` and the root `.sql` files for reference. The app no longer uses it.

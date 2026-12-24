@@ -1,0 +1,20 @@
+# Free demo hosting on Render: https://render.com/deploy?repo=https://github.com/Sanjana1485544/journey-connect-app
+# Everything runs in one service, and data resets whenever the service sleeps or restarts.
+services:
+  - type: web
+    name: journey-connect
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: node --version
+    startCommand: node --disable-warning=ExperimentalWarning src/cluster.ts
+    healthCheckPath: /api/healthz
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_OPTIONS, value: "--max-old-space-size=48 --max-semi-space-size=1" }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: DATABASE_URL, value: "sqlite:/tmp/journey.db" }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: PROBE_TIMEOUT_MS, value: "5000" }
+      - { key: LAB, value: "1" }
